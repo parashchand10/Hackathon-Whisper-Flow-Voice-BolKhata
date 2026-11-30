@@ -6,7 +6,7 @@ A Hinglish voice-first shop assistant and counter ledger built for neighborhood 
 
 ## Demo Video
 
-Watch the walkthrough on YouTube: [BolKhata Demo on YouTube](https://youtu.be/UdJiOaO4w2Y)
+Watch the video on YouTube: [BolKhata Demo on YouTube](https://youtu.be/UdJiOaO4w2Y)
 
 ## Key Features
 
