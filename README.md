@@ -1,8 +1,12 @@
 # BolKhata
 
-![BolKhata](BolKhata.png)
+[![BolKhata](BolKhata.png)](https://youtu.be/UdJiOaO4w2Y)
 
 A Hinglish voice-first shop assistant and counter ledger built for neighborhood kirana and retail storekeepers. BolKhata helps shop owners manage customer credit (*Udhaar*), payments (*Jama*), bill slips (*Parchi*), daily *Cashbook* entries, and inventory *Stock* and *Reorder* lists with low friction.
+
+## Demo Video
+
+Watch the walkthrough on YouTube: [BolKhata Demo on YouTube](https://youtu.be/UdJiOaO4w2Y)
 
 ## Key Features
 
@@ -29,7 +33,21 @@ A Hinglish voice-first shop assistant and counter ledger built for neighborhood 
 │   └── views/
 │       ├── index.html
 │       └── style.css
+├── BolKhata.png
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
 └── README.md
+```
+
+## Run with Docker Compose
+```
+docker compose up --build
+```
+
+## Run Locally with Python
+```
+pip install -r requirements.txt
+
+uvicorn app.main:app --reload
+```
