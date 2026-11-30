@@ -48,6 +48,7 @@ docker compose up --build
 ## Run Locally with Python
 ```
 pip install -r requirements.txt
-
+```
+```
 uvicorn app.main:app --reload
 ```
