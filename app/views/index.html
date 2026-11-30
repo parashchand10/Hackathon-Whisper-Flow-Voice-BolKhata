@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#eef4f2" />
+  <title>BolKhata — Dukaan Hisab</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <div class="brand-mark">बो</div>
+        <div>
+          <h1>BolKhata</h1>
+          <p>Dukaan Hisab</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="connTag" class="conn-tag">Online</span>
+      </div>
+    </header>
+
+    <div class="account-strip">
+      <div class="acc-box" onclick="setTab('udhaar')">
+        <div class="acc-title">Lena Baaki (Due)</div>
+        <div class="acc-num red" id="sumDue">₹0</div>
+      </div>
+      <div class="acc-box" onclick="setTab('cashbook')">
+        <div class="acc-title">Galla Cash</div>
+        <div class="acc-num green" id="sumCash">₹0</div>
+      </div>
+      <div class="acc-box" onclick="setTab('cashbook')">
+        <div class="acc-title">UPI Sale</div>
+        <div class="acc-num blue" id="sumUpi">₹0</div>
+      </div>
+      <div class="acc-box" onclick="setTab('stock')">
+        <div class="acc-title">Samaan Khatam (Out of Stock)</div>
+        <div class="acc-num red" id="sumOutStock">0 Items</div>
+      </div>
+    </div>
+
+    <nav class="tab-bar">
+      <button class="tab active" type="button" data-tab="udhaar" onclick="setTab('udhaar')">Udhaar</button>
+      <button class="tab" type="button" data-tab="parchi" onclick="setTab('parchi')">Parchi</button>
+      <button class="tab" type="button" data-tab="cashbook" onclick="setTab('cashbook')">Cashbook</button>
+      <button class="tab" type="button" data-tab="stock" onclick="setTab('stock')">Stock</button>
+      <button class="tab" type="button" data-tab="reorder" onclick="setTab('reorder')">Reorder</button>
+    </nav>
+
+    <div id="offlineAlert" class="offline-alert">
+      <span id="offlineAlertMsg">0 offline entry waiting to sync</span>
+      <button class="small-btn" type="button" onclick="syncQueue()">Sync Now</button>
+    </div>
+
+    <div id="noticeBar" class="notice-bar">
+      <div class="notice-row">
+        <span id="noticeMsg"></span>
+        <button id="undoBtn" class="undo-link" type="button" onclick="undoLast()">Undo</button>
+      </div>
+      <div id="waRow" class="wa-row" style="display:none;">
+        <span>Share with customer:</span>
+        <div class="share-actions">
+          <a id="waLink" class="wa-btn" target="_blank" rel="noopener">WhatsApp</a>
+          <a id="smsLink" class="sms-btn">SMS</a>
+        </div>
+      </div>
+      <div id="clarifyBox" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+
+    <section id="panel-udhaar" class="panel active">
+      <input id="searchCustomer" class="search-input" type="text" placeholder="Search customer name..." oninput="renderCustomers()" />
+      <div class="sub-label"><span>Customer Balance List</span></div>
+      <div id="customerList" class="ledger-box"></div>
+      <div class="sub-label"><span>Recent Credit / Payment Entries</span></div>
+      <div id="creditList" class="ledger-box"></div>
+    </section>
+
+    <section id="panel-parchi" class="panel">
+      <div class="sub-label"><span>Create Customer Bill (Parchi)</span></div>
+      <div class="inline-form">
+        <input id="billCustomer" type="text" placeholder="Customer name (e.g. Ram)" style="flex: 2 1 200px;" />
+        <select id="billPayMode" style="flex: 1 1 140px;">
+          <option value="udhaar">Add to Udhaar</option>
+          <option value="cash_sale">Paid Cash</option>
+          <option value="upi_sale">Paid UPI</option>
+        </select>
+        <input id="billItemName" type="text" list="stockSuggestions" placeholder="Product (e.g. Surf Excel)" style="flex: 2 1 200px;" oninput="onProductInput()" />
+        <datalist id="stockSuggestions"></datalist>
+        <input id="billItemQty" type="number" step="0.5" placeholder="Qty" value="1" style="flex: 1 1 80px;" oninput="updateLiveStockHint()" />
+        <input id="billItemRate" type="number" placeholder="Rate ₹ (auto)" style="flex: 1 1 110px;" />
+        <button type="button" onclick="addDraftBillItem()">+ Add Item</button>
+        <div id="liveStockHint" class="stock-hint"></div>
+      </div>
+      <div id="draftBillBox" style="display:none; margin-bottom:10px;">
+        <div class="sub-label">
+          <span>Current Bill Items</span>
+          <button class="small-btn" type="button" onclick="clearParchiForm()">Clear Items</button>
+        </div>
+        <div id="draftBillList" class="ledger-box"></div>
+        <button class="small-btn primary" type="button" style="width:100%; margin-top:10px; padding:11px; font-size:14px;" onclick="generateParchiBill()">
+          Generate Parchi & Save to Ledger
+        </button>
+      </div>
+      <div id="generatedParchiContainer"></div>
+    </section>
+
+    <section id="panel-cashbook" class="panel">
+      <div class="filter-bar">
+        <div class="filter-pills">
+          <button class="filter-pill active" type="button" data-filter="all" onclick="setCashFilter('all')">All</button>
+          <button class="filter-pill" type="button" data-filter="cash_sale" onclick="setCashFilter('cash_sale')">Cash</button>
+          <button class="filter-pill" type="button" data-filter="upi_sale" onclick="setCashFilter('upi_sale')">UPI</button>
+          <button class="filter-pill" type="button" data-filter="kharcha" onclick="setCashFilter('kharcha')">Expense</button>
+        </div>
+        <div id="cashFilterTotal" class="filter-total-badge">Net Balance: ₹0</div>
+      </div>
+      <div class="sub-label"><span id="cashbookHeading">Daily Cash, UPI & Expenses</span></div>
+      <div id="salesList" class="ledger-box"></div>
+    </section>
+
+    <section id="panel-stock" class="panel">
+      <div class="sub-label"><span>Add / Update Stock</span></div>
+      <div class="inline-form">
+        <input id="stName" type="text" placeholder="Item name (e.g. Chawal)" style="flex: 2 1 180px;" />
+        <input id="stQty" type="number" step="0.5" placeholder="Qty (e.g. 20)" style="flex: 1 1 100px;" />
+        <input id="stUnit" type="text" placeholder="Unit" value="kg" style="flex: 1 1 80px;" />
+        <input id="stPrice" type="number" placeholder="Rate ₹" style="flex: 1 1 100px;" />
+        <button type="button" onclick="saveStock()">Add</button>
+      </div>
+      <div class="sub-label">
+        <span style="color:var(--red);">Samaan Khatam / Out of Stock (0 Available)</span>
+        <span id="outStockCount" style="font-size:11.5px; color:var(--red);">0 items</span>
+      </div>
+      <div id="outOfStockList" class="ledger-box"></div>
+      <div class="sub-label" style="margin-top:20px;">
+        <span style="color:var(--green);">Stock Available</span>
+        <span id="availStockCount" style="font-size:11.5px; color:var(--green);">0 items</span>
+      </div>
+      <div id="availableStockList" class="ledger-box"></div>
+    </section>
+
+    <section id="panel-reorder" class="panel">
+      <div class="sub-label"><span>Add Item to Order</span></div>
+      <div class="inline-form">
+        <input id="roName" type="text" placeholder="Item name" style="flex: 2 1 200px;" />
+        <input id="roQty" type="text" placeholder="Qty (e.g. 10 kg)" style="flex: 1 1 140px;" />
+        <button type="button" onclick="saveReorder()">Add</button>
+      </div>
+      <div class="sub-label">
+        <span>Reorder List</span>
+        <button class="small-btn primary" type="button" onclick="shareSupplierList()">WhatsApp List</button>
+      </div>
+      <div id="reorderOutHeader" class="sub-label" style="margin-top:10px;">
+        <span style="color:var(--red);">Out of Stock (0 Left)</span>
+        <span id="reorderOutCount" style="font-size:11.5px; color:var(--red);">0 items</span>
+      </div>
+      <div id="reorderOutList" class="ledger-box"></div>
+      <div id="reorderLowHeader" class="sub-label" style="margin-top:18px;">
+        <span style="color:var(--amber);">Low Stock</span>
+        <span id="reorderLowCount" style="font-size:11.5px; color:var(--amber);">0 items</span>
+      </div>
+      <div id="reorderLowList" class="ledger-box"></div>
+    </section>
+
+    <footer class="bottom-bar">
+      <div id="listeningStatus" class="listening-status"></div>
+      <div class="command-bar">
+        <input id="cmdText" class="text-entry" type="text" placeholder="Speak or type (e.g. Ram ka bill banao 2 kilo chawal)..." onkeydown="if(event.key==='Enter'){event.preventDefault();handleTyped();}" />
+        <button class="save-entry-btn" type="button" onclick="handleTyped()">Save</button>
+        <button id="micBtn" class="mic-btn" type="button"
+          onmousedown="startMic()" onmouseup="stopMic()"
+          ontouchstart="startMic(event)" ontouchend="stopMic(event)">Hold to Speak</button>
+      </div>
+      <div class="bottom-examples-row">
+        <button class="bottom-examples-btn" type="button" onclick="toggleSheet(true)">Examples</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="exampleSheet" class="sheet-bg" onclick="if(event.target===this) toggleSheet(false)">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Tap Any Example to Try</h3>
+        <button class="small-btn" type="button" onclick="toggleSheet(false)">Close</button>
+      </div>
+      <button class="sample-row" type="button" onclick="runSample('Ram ka bill banao 2 kilo basmati chawal aur 1 kilo toor dal')">
+        "Ram ka bill banao 2 kilo basmati chawal aur 1 kilo toor dal" <span>Parchi</span>
+      </button>
+      <button class="sample-row" type="button" onclick="runSample('Ramesh Kumar ke 450 udhaar likh lo')">
+        "Ramesh Kumar ke 450 udhaar likh lo" <span>Udhaar</span>
+      </button>
+      <button class="sample-row" type="button" onclick="runSample('Ramesh Kumar ne 500 jama kiye')">
+        "Ramesh Kumar ne 500 jama kiye" <span>Jama</span>
+      </button>
+      <button class="sample-row" type="button" onclick="runSample('Aaj 3200 cash sale hua aur 1500 UPI sale hua')">
+        "3200 cash sale aur 1500 UPI sale hua" <span>Cashbook</span>
+      </button>
+      <button class="sample-row" type="button" onclick="runSample('300 rupaye chai aur safai kharcha likho')">
+        "300 rupaye chai aur safai kharcha likho" <span>Kharcha</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest("button, .acc-box, .wa-btn, .sms-btn")) return;
+      if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
+      const x = e.clientX ?? e.touches?.[0]?.clientX;
+      const y = e.clientY ?? e.touches?.[0]?.clientY;
+      if (typeof x === "number" && typeof y === "number") {
+        const r = document.createElement("span");
+        r.className = "haptic-ripple";
+        r.style.left = x + "px";
+        r.style.top = y + "px";
+        document.body.appendChild(r);
+        setTimeout(() => r.remove(), 400);
+      }
+    });
+
+    let lastTxId = null, appData = null, draftItems = [], currentCashFilter = "all";
+    let recognition = null, mediaRecorder = null, audioChunks = [], recording = false, speechBuffer = "";
+
+    const DB_NAME = "bolkhata_local_queue", STORE = "entries";
+    const openDB = () => new Promise((res, rej) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => e.target.result.createObjectStore(STORE, { keyPath: "client_tx_id" });
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+    const idbOp = async (mode, fn) => {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(STORE, mode);
+        const req = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => res(req?.result);
+        tx.onerror = () => rej(tx.error);
+      });
+    };
+
+    async function updateOfflineAlert() {
+      try {
+        const items = (await idbOp("readonly", (s) => s.getAll())) || [];
+        $("offlineAlert").classList.toggle("show", items.length > 0);
+        if (items.length) $("offlineAlertMsg").textContent = `${items.length} offline entry waiting to sync`;
+      } catch (_) {}
+    }
+
+    async function syncQueue() {
+      if (!navigator.onLine) return;
+      const items = (await idbOp("readonly", (s) => s.getAll())) || [];
+      for (const item of items) {
+        try {
+          const res = await fetch("/api/voice-text", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: item.text, client_tx_id: item.client_tx_id })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            await idbOp("readwrite", (s) => s.delete(item.client_tx_id));
+            if (data.dashboard) renderApp(data.dashboard, true);
+          }
+        } catch (_) { break; }
+      }
+      await updateOfflineAlert();
+    }
+
+    function updateNetStatus() {
+      const online = navigator.onLine;
+      $("connTag").classList.toggle("offline", !online);
+      $("connTag").textContent = online ? "Online" : "Offline";
+      if (online) syncQueue();
+    }
+    window.addEventListener("online", updateNetStatus);
+    window.addEventListener("offline", updateNetStatus);
+
+    const toggleSheet = (open) => $("exampleSheet").classList.toggle("open", open);
+    const runSample = (text) => { toggleSheet(false); sendCommand(text); };
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "hi-IN";
+      window.speechSynthesis.speak(u);
+    }
+
+    function getSpeechRec() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const r = new SR();
+      r.lang = "hi-IN"; r.interimResults = true; r.continuous = false;
+      r.onresult = (ev) => {
+        speechBuffer = Array.from(ev.results).slice(ev.resultIndex).map((x) => x[0].transcript).join("").trim();
+        $("listeningStatus").textContent = speechBuffer ? `Listening: "${speechBuffer}"` : "Listening...";
+      };
+      r.onerror = () => {};
+      return r;
+    }
+
+    async function startMic(e) {
+      e?.preventDefault();
+      if (recording) return;
+      recording = true; speechBuffer = ""; audioChunks = [];
+      $("micBtn").classList.add("active");
+      $("micBtn").textContent = "Listening...";
+      $("listeningStatus").textContent = "Listening — release button to save...";
+      recognition = recognition || getSpeechRec();
+      try { recognition?.start(); } catch (_) {}
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true } });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (ev) => ev.data.size > 0 && audioChunks.push(ev.data);
+        mediaRecorder.onstop = () => stream.getTracks().forEach((t) => t.stop());
+        mediaRecorder.start();
+      } catch (_) {}
+    }
+
+    async function stopMic(e) {
+      e?.preventDefault();
+      if (!recording) return;
+      recording = false;
+      $("micBtn").classList.remove("active");
+      $("micBtn").textContent = "Hold to Speak";
+      try { recognition?.stop(); } catch (_) {}
+      setTimeout(async () => {
+        if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+        const finalSpeech = speechBuffer.trim();
+        $("listeningStatus").textContent = "";
+        if (finalSpeech) return sendCommand(finalSpeech);
+        if (audioChunks.length > 0 && navigator.onLine) {
+          const fd = new FormData();
+          fd.append("file", new Blob(audioChunks, { type: "audio/webm" }), "voice.webm");
+          fd.append("client_tx_id", "tx-" + Date.now());
+          try {
+            const res = await fetch("/api/voice-audio", { method: "POST", body: fd });
+            return handleResponse(await res.json());
+          } catch (_) {}
+        }
+        showNotice("Could not hear clearly. Hold mic and speak again.", "clarify");
+      }, 350);
+    }
+
+    function handleTyped() {
+      const val = $("cmdText").value.trim();
+      if (!val) return;
+      $("cmdText").value = "";
+      sendCommand(val);
+    }
+
+    function fillPaymentFromEl(el) {
+      const name = el.dataset.customer || "";
+      $("cmdText").value = `${name} ne 500 jama kiye`;
+      $("cmdText").focus();
+    }
+
+    function openParchiFromEl(el) {
+      $("billCustomer").value = el.dataset.customer || "";
+      setTab("parchi");
+      $("billItemName").focus();
+    }
+
+    async function sendCommand(text, confirmedCustomer = null) {
+      const txId = "tx-" + Date.now();
+      const saveLocal = async () => {
+        await idbOp("readwrite", (s) => s.put({ client_tx_id: txId, text, created_at: Date.now() }));
+        await updateOfflineAlert();
+        showNotice(`Saved offline (will sync when online): "${text}"`, "offline");
+      };
+      if (!navigator.onLine) {
+        await saveLocal();
+        return speakText("Internet band hai, entry phone mein save ho gayi hai.");
+      }
+      try {
+        const res = await fetch("/api/voice-text", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, client_tx_id: txId, confirmed_customer: confirmedCustomer })
+        });
+        handleResponse(await res.json());
+      } catch (_) { await saveLocal(); }
+    }
+
+    function handleResponse(data) {
+      if (data.status === "clarify") {
+        showNotice(data.question, "clarify", null, data.options || [], data.original_text || "");
+        return speakText(data.question);
+      }
+      if (data.status === "ok") {
+        lastTxId = data.client_tx_id || null;
+        showNotice(data.spoken_reply, "ok", data.whatsapp_preview);
+        speakText(data.spoken_reply);
+        if (data.parchi_bill) { renderParchiReceipt(data.parchi_bill); setTab("parchi"); }
+        else {
+          const r = (data.spoken_reply || "").toLowerCase();
+          if (r.includes("stock")) setTab("stock");
+          else if (r.includes("reorder")) setTab("reorder");
+          else if (r.includes("cash sale") || r.includes("upi sale") || r.includes("kharcha")) setTab("cashbook");
+          else if (r.includes("udhaar") || r.includes("jama")) setTab("udhaar");
+        }
+        if (data.dashboard) renderApp(data.dashboard, true);
+      }
+    }
+
+    function showNotice(msg, mode = "ok", shareText = null, options = [], origText = "") {
+      const bar = $("noticeBar");
+      bar.classList.remove("show");
+      void bar.offsetWidth;
+      bar.className = `notice-bar show ${mode !== "ok" ? mode : ""}`.trim();
+      $("noticeMsg").textContent = msg;
+      $("undoBtn").style.display = mode === "ok" && lastTxId ? "inline-block" : "none";
+      $("waRow").style.display = shareText ? "flex" : "none";
+      if (shareText) {
+        $("waLink").href = "https://wa.me/?text=" + encodeURIComponent(shareText);
+        $("smsLink").href = "sms:?body=" + encodeURIComponent(shareText);
+      }
+      $("clarifyBox").innerHTML = "";
+      (options || []).forEach((opt) => {
+        const b = document.createElement("button");
+        b.className = "small-btn primary";
+        b.type = "button";
+        b.textContent = opt;
+        b.addEventListener("click", () => sendCommand(origText, opt));
+        $("clarifyBox").appendChild(b);
+      });
+    }
+
+    function clearParchiForm() {
+      draftItems = [];
+      $("billCustomer").value = ""; $("billPayMode").value = "udhaar";
+      $("billItemName").value = ""; $("billItemQty").value = "1"; $("billItemRate").value = "";
+      $("liveStockHint").style.display = "none";
+      $("generatedParchiContainer").innerHTML = "";
+      $("noticeBar").classList.remove("show");
+      renderDraftBill();
+      $("billCustomer").focus();
+    }
+
+    const findStock = (query) => (appData?.stock_list || []).find((s) => s.item_name.toLowerCase().includes(query.toLowerCase().trim()));
+
+    function onProductInput() {
+      const val = $("billItemName").value.trim();
+      const match = val.length >= 2 ? findStock(val) : null;
+      if (match && Number(match.unit_price) > 0) $("billItemRate").value = match.unit_price;
+      updateLiveStockHint();
+    }
+
+    function updateLiveStockHint() {
+      const hint = $("liveStockHint");
+      const val = $("billItemName").value.trim();
+      const match = val.length >= 2 ? findStock(val) : null;
+      if (!match) { hint.style.display = "none"; return; }
+      const req = parseFloat($("billItemQty").value) || 1;
+      const avail = Number(match.current_qty);
+      hint.style.display = "block";
+      if (avail <= 0) {
+        Object.assign(hint.style, { background: "#fee2e2", color: "#b91c1c" });
+        hint.textContent = `SAMAAN KHATAM (OUT OF STOCK): ${match.item_name} (0 ${match.unit} bacha)`;
+      } else if (avail < req) {
+        Object.assign(hint.style, { background: "#fee2e2", color: "#b91c1c" });
+        hint.textContent = `KAM STOCK: Sirf ${avail} ${match.unit} ${match.item_name} bacha hai`;
+      } else if (avail <= Number(match.low_stock_threshold)) {
+        Object.assign(hint.style, { background: "#fef3c7", color: "#b45309" });
+        hint.textContent = `LOW STOCK: Sirf ${avail} ${match.unit} ${match.item_name} bacha hai`;
+      } else {
+        Object.assign(hint.style, { background: "#dcfce7", color: "#15803d" });
+        hint.textContent = `IN STOCK: ${avail} ${match.unit} available (₹${match.unit_price}/${match.unit})`;
+      }
+    }
+
+    function addDraftBillItem() {
+      const name = $("billItemName").value.trim();
+      const qty = parseFloat($("billItemQty").value) || 1;
+      const rate = parseFloat($("billItemRate").value) || 0;
+      if (!name) return;
+      let unit = "kg", resolvedName = name;
+      const match = findStock(name);
+      if (match) {
+        resolvedName = match.item_name; unit = match.unit;
+        const avail = Number(match.current_qty);
+        if (avail <= 0) {
+          showNotice(`${resolvedName} stock mein khatam hai (0 ${unit}) — pehle Reorder se stock receive karein.`, "clarify");
+          return speakText(`${resolvedName} stock mein khatam hai.`);
+        }
+        if (qty > avail) {
+          showNotice(`Sirf ${avail} ${unit} ${resolvedName} stock mein bacha hai.`, "clarify");
+          return speakText(`Sirf ${avail} ${unit} ${resolvedName} bacha hai.`);
+        }
+      }
+      draftItems.push({ item_name: resolvedName, qty, unit, unit_price: rate });
+      $("billItemName").value = ""; $("billItemQty").value = "1"; $("billItemRate").value = "";
+      $("liveStockHint").style.display = "none";
+      renderDraftBill();
+    }
+
+    function renderDraftBill() {
+      $("draftBillBox").style.display = draftItems.length ? "block" : "none";
+      if (!draftItems.length) return;
+      const total = draftItems.reduce((s, it) => s + it.qty * it.unit_price, 0);
+      $("draftBillList").innerHTML = draftItems.map((it, i) => `
+        <div class="ledger-row">
+          <div><div class="row-name">${esc(it.item_name)}</div><div class="row-detail">${it.qty} ${esc(it.unit)} × ₹${it.unit_price}</div></div>
+          <div class="row-right"><div class="row-amt">₹${it.qty * it.unit_price}</div><button class="small-btn" type="button" onclick="draftItems.splice(${i},1);renderDraftBill()">Remove</button></div>
+        </div>`).join("") +
+        `<div class="ledger-row" style="background:var(--bg-subtle);"><div class="row-name">Estimated Total</div><div class="row-amt blue">₹${total}</div></div>`;
+    }
+
+    async function generateParchiBill() {
+      if (!draftItems.length) return;
+      const res = await fetch("/api/parchi/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_name: $("billCustomer").value.trim() || "Customer",
+          items: draftItems, payment_mode: $("billPayMode").value, client_tx_id: "tx-" + Date.now()
+        })
+      });
+      const data = await res.json();
+      if (data.status === "ok") { draftItems = []; renderDraftBill(); }
+      handleResponse(data);
+    }
+
+    function renderParchiReceipt(bill) {
+      const rows = bill.items.map((it, i) => `
+        <tr>
+          <td>${i + 1}. ${esc(it.item_name)} ${it.is_low ? `<span class="pill-status st-red" style="font-size:10px;">LOW (${it.remaining_qty} ${esc(it.unit)})</span>` : ""}</td>
+          <td>${it.qty} ${esc(it.unit)}</td><td>₹${it.rate}</td><td><strong>₹${it.total}</strong></td>
+        </tr>`).join("");
+      $("generatedParchiContainer").innerHTML = `
+        <div class="parchi-receipt">
+          <div class="parchi-head"><h3>BOLKHATA KIRANA STORE</h3><p>Tax / Estimate Parchi • ${esc(bill.date_str)}</p></div>
+          <div class="parchi-meta"><span><strong>Customer:</strong> ${esc(bill.customer_name)}</span><span><strong>Bill No:</strong> ${esc(bill.bill_no)}</span></div>
+          <table class="parchi-table"><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+          <div class="parchi-total-row"><span>FINAL TOTAL</span><span>₹${bill.grand_total}</span></div>
+          <div class="parchi-due-note">${bill.payment_mode === "udhaar" ? `Added to ${esc(bill.customer_name)}'s Udhaar • Total Baaki Due: ₹${bill.net_due}` : "Payment Status: PAID"}</div>
+          ${bill.low_stock_alerts?.length ? `<div class="parchi-alert-box">⚠️ Stock Alert: ${esc(bill.low_stock_alerts.join(", "))} — Added to Reorder</div>` : ""}
+          <div class="parchi-share-bar">
+            <a href="https://wa.me/?text=${encodeURIComponent(bill.formatted_text)}" target="_blank" rel="noopener" style="background:#16a34a;">Send on WhatsApp</a>
+            <a href="sms:?body=${encodeURIComponent(bill.formatted_text)}" style="background:#0284c7;">Send via SMS</a>
+          </div>
+          <button class="clear-parchi-btn" type="button" onclick="clearParchiForm()">Clear Parchi / New Bill</button>
+        </div>`;
+    }
+
+    async function postJson(url, body) {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return res.json();
+    }
+
+    async function undoLast() {
+      if (!lastTxId) return;
+      const data = await postJson(`/api/undo/${encodeURIComponent(lastTxId)}`, {});
+      lastTxId = null; $("generatedParchiContainer").innerHTML = "";
+      showNotice(data.spoken_reply, "ok"); speakText(data.spoken_reply);
+      if (data.dashboard) renderApp(data.dashboard, false);
+    }
+
+    async function saveStock() {
+      const item_name = $("stName").value.trim(), qty = parseFloat($("stQty").value);
+      if (!item_name || isNaN(qty) || qty <= 0) return;
+      const body = { item_name, qty, unit: $("stUnit").value.trim() || "kg", unit_price: parseFloat($("stPrice").value) || 0 };
+      $("stName").value = ""; $("stQty").value = ""; $("stPrice").value = "";
+      handleResponse(await postJson("/api/stock/add", body));
+    }
+
+    async function saveReorder() {
+      const item_name = $("roName").value.trim();
+      if (!item_name) return;
+      const body = { item_name, quantity_note: $("roQty").value.trim() || "10 units" };
+      $("roName").value = ""; $("roQty").value = "";
+      handleResponse(await postJson("/api/reorder/add", body));
+    }
+
+    async function markOrdered(item_id) {
+      const data = await postJson("/api/reorder/done", { item_id });
+      lastTxId = null; showNotice(data.spoken_reply, "ok"); speakText(data.spoken_reply);
+      if (data.dashboard) renderApp(data.dashboard, true);
+    }
+
+    function getReorderBuckets() {
+      const allStock = appData?.stock_list || [];
+      const outItems = [];
+      const lowItems = [];
+
+      (appData?.reorder_list || []).forEach((r) => {
+        const m = allStock.find((st) => st.item_name.toLowerCase().includes(r.item_name.toLowerCase().trim()));
+        if (!m) {
+          outItems.push({ ...r, isOut: true, qtyLeft: 0, unit: "units" });
+          return;
+        }
+        const qtyLeft = Number(m.current_qty);
+        const threshold = Number(m.low_stock_threshold);
+        if (qtyLeft <= 0) {
+          outItems.push({ ...r, isOut: true, qtyLeft, unit: m.unit });
+        } else if (qtyLeft <= threshold) {
+          lowItems.push({ ...r, isOut: false, qtyLeft, unit: m.unit });
+        }
+      });
+
+      return { outItems, lowItems };
+    }
+
+    function shareSupplierList() {
+      const { outItems, lowItems } = getReorderBuckets();
+      const combined = [...outItems, ...lowItems];
+      if (!combined.length) return;
+      const lines = combined.map((r, i) => `${i + 1}. ${r.item_name} (${r.isOut ? "OUT" : "LOW"} - ${r.quantity_note || ""})`);
+      const msg = "Namaste, kal ke liye ye samaan bhej dijiye:\n\n" + lines.join("\n") + "\n\n- BolKhata";
+      window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+    }
+
+    function setTab(name) {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + name));
+    }
+
+    function setCashFilter(f) {
+      currentCashFilter = f;
+      document.querySelectorAll(".filter-pill").forEach((b) => b.classList.toggle("active", b.dataset.filter === f));
+      $("cashbookHeading").textContent = { all: "Daily Cash, UPI & Expenses", cash_sale: "Cash Sale Entries", upi_sale: "UPI Sale Entries", kharcha: "Expense (Kharcha) Entries" }[f];
+      renderCashbook(false);
+    }
+
+    function renderCashbook(flash = false) {
+      if (!appData) return;
+      const rows = (appData.sales_history || []).filter((s) => currentCashFilter === "all" || s.record_type === currentCashFilter);
+      const t = appData.cashbook_totals || {};
+      const badgeMap = {
+        cash_sale: `Cash Total: <span class="green">₹${Number(t.cash_total || 0).toLocaleString("en-IN")}</span>`,
+        upi_sale: `UPI Total: <span class="blue">₹${Number(t.upi_total || 0).toLocaleString("en-IN")}</span>`,
+        kharcha: `Expense Total: <span class="red">₹${Number(t.kharcha_total || 0).toLocaleString("en-IN")}</span>`,
+        all: (() => { const net = Number(t.cash_total || 0) + Number(t.upi_total || 0) - Number(t.kharcha_total || 0); return `Net Balance: <span class="${net >= 0 ? "green" : "red"}">₹${net.toLocaleString("en-IN")}</span>`; })()
+      };
+      $("cashFilterTotal").innerHTML = badgeMap[currentCashFilter];
+      $("salesList").innerHTML = rows.length ? rows.map((s, i) => {
+        const [cls, lbl] = s.record_type === "cash_sale" ? ["st-green", "CASH"] : s.record_type === "upi_sale" ? ["st-blue", "UPI"] : ["st-amber", "EXPENSE"];
+        return `<div class="ledger-row ${flash && i === 0 ? "new-flash" : ""}">
+          <div><div class="row-name"><span class="pill-status ${cls}">${lbl}</span></div><div class="row-detail">${esc(s.note || s.raw_speech)}</div></div>
+          <div class="row-right"><div class="row-amt ${s.record_type === "kharcha" ? "red" : "green"}">${s.record_type === "kharcha" ? "-" : "+"}₹${s.amount}</div></div>
+        </div>`;
+      }).join("") : '<div class="ledger-row"><div class="row-detail">No entries found for this filter.</div></div>';
+    }
+
+    function renderCustomers(flash = false) {
+      if (!appData) return;
+      const q = $("searchCustomer").value.toLowerCase().trim();
+      const rows = (appData.customer_balances || []).filter((c) => c.customer_name.toLowerCase().includes(q));
+      const box = $("customerList");
+      if (!rows.length) {
+        box.innerHTML = '<div class="ledger-row"><div class="row-detail">No customers found.</div></div>';
+        return;
+      }
+      box.innerHTML = rows.map((c, i) => `
+        <div class="ledger-row ${flash && i === 0 ? "new-flash" : ""}">
+          <div><div class="row-name">${esc(c.customer_name)}</div><div class="row-detail">Total Credit: ₹${c.total_udhaar} • Paid: ₹${c.total_jama}</div></div>
+          <div class="row-right">
+            <div class="row-amt ${Number(c.net_due) > 0 ? "red" : "green"}">₹${Number(c.net_due).toLocaleString("en-IN")}</div>
+            <div class="row-actions">
+              <button class="small-btn js-bill-btn" type="button" data-customer="${esc(c.customer_name)}">+ Bill</button>
+              <button class="small-btn js-paid-btn" type="button" data-customer="${esc(c.customer_name)}">+ Paid</button>
+            </div>
+          </div>
+        </div>`).join("");
+      box.querySelectorAll(".js-bill-btn").forEach((b) => b.addEventListener("click", () => openParchiFromEl(b)));
+      box.querySelectorAll(".js-paid-btn").forEach((b) => b.addEventListener("click", () => fillPaymentFromEl(b)));
+    }
+
+    function renderApp(data, flash = false) {
+      appData = data;
+      const due = (data.customer_balances || []).reduce((a, c) => a + Math.max(0, Number(c.net_due || 0)), 0);
+      $("sumDue").textContent = "₹" + due.toLocaleString("en-IN");
+      $("sumCash").textContent = "₹" + Number(data.cashbook_totals?.net_drawer_cash || 0).toLocaleString("en-IN");
+      $("sumUpi").textContent = "₹" + Number(data.cashbook_totals?.upi_total || 0).toLocaleString("en-IN");
+
+      renderCustomers(flash);
+      $("creditList").innerHTML = (data.credit_history || []).map((tx, i) => `
+        <div class="ledger-row ${flash && i === 0 ? "new-flash" : ""}">
+          <div><div class="row-name"><span class="pill-status ${tx.entry_type === "udhaar" ? "st-red" : "st-green"}">${tx.entry_type === "udhaar" ? "CREDIT" : "PAID"}</span>${esc(tx.customer_name)}</div><div class="row-detail">${esc(tx.items_note || tx.raw_speech)}</div></div>
+          <div class="row-right"><div class="row-amt ${tx.entry_type === "udhaar" ? "red" : "green"}">${tx.entry_type === "udhaar" ? "+" : "-"}₹${tx.amount}</div></div>
+        </div>`).join("");
+
+      renderCashbook(flash);
+
+      const allStock = data.stock_list || [];
+      $("stockSuggestions").innerHTML = allStock.map((st) => {
+        const q = Number(st.current_qty);
+        const tag = q <= 0 ? "SAMAAN KHATAM (0)" : (q <= Number(st.low_stock_threshold) ? `LOW (${q} ${st.unit})` : `${q} ${st.unit} left`);
+        return `<option value="${esc(st.item_name)}">₹${st.unit_price}/${esc(st.unit)} • ${tag}</option>`;
+      }).join("");
+
+      const outStock = allStock.filter((st) => Number(st.current_qty) <= 0);
+      const availStock = allStock.filter((st) => Number(st.current_qty) > 0);
+      $("sumOutStock").textContent = `${outStock.length} ${outStock.length === 1 ? "Item" : "Items"}`;
+      $("sumOutStock").className = `acc-num ${outStock.length > 0 ? "red" : "green"}`;
+      $("outStockCount").textContent = `${outStock.length} items`;
+      $("availStockCount").textContent = `${availStock.length} items`;
+
+      $("outOfStockList").innerHTML = outStock.length ? outStock.map((st) => `
+        <div class="ledger-row">
+          <div><div class="row-name"><span class="pill-status st-red">KHATAM (OUT)</span>${esc(st.item_name)}</div><div class="row-detail">Sold: ${st.total_sold} ${esc(st.unit)}${st.unit_price > 0 ? ` • ₹${st.unit_price}/${esc(st.unit)}` : ""}</div></div>
+          <div class="row-right"><div class="row-amt red">0 ${esc(st.unit)}</div></div>
+        </div>`).join("") : '<div class="ledger-row"><div class="row-detail">Koi samaan khatam nahi hai!</div></div>';
+
+      $("availableStockList").innerHTML = availStock.length ? availStock.map((st) => {
+        const low = Number(st.current_qty) <= Number(st.low_stock_threshold);
+        return `<div class="ledger-row">
+          <div><div class="row-name"><span class="pill-status ${low ? "st-amber" : "st-green"}">${low ? "LOW" : "AVAILABLE"}</span>${esc(st.item_name)}</div><div class="row-detail">Sold: ${st.total_sold} ${esc(st.unit)}${st.unit_price > 0 ? ` • ₹${st.unit_price}/${esc(st.unit)}` : ""}</div></div>
+          <div class="row-right"><div class="row-amt ${low ? "red" : "green"}">${st.current_qty} ${esc(st.unit)}</div></div>
+        </div>`;
+      }).join("") : '<div class="ledger-row"><div class="row-detail">No items currently in stock.</div></div>';
+
+      const { outItems, lowItems } = getReorderBuckets();
+      $("reorderOutCount").textContent = `${outItems.length} items`;
+      $("reorderLowCount").textContent = `${lowItems.length} items`;
+
+      $("reorderOutList").innerHTML = outItems.length ? outItems.map((r) => `
+        <div class="ledger-row">
+          <div><div class="row-name"><span class="pill-status st-red">KHATAM (0)</span>${esc(r.item_name)}</div><div class="row-detail">${esc(r.quantity_note || "Restock needed")}</div></div>
+          <div class="row-right"><button class="small-btn primary" type="button" onclick="markOrdered(${r.id})">Mark Received</button></div>
+        </div>`).join("") : '<div class="ledger-row"><div class="row-detail">No out-of-stock items in reorder list.</div></div>';
+
+      $("reorderLowList").innerHTML = lowItems.length ? lowItems.map((r) => `
+        <div class="ledger-row">
+          <div><div class="row-name"><span class="pill-status st-amber">LOW (${r.qtyLeft} ${esc(r.unit)})</span>${esc(r.item_name)}</div><div class="row-detail">${esc(r.quantity_note || "Restock needed")}</div></div>
+          <div class="row-right"><button class="small-btn primary" type="button" onclick="markOrdered(${r.id})">Mark Received</button></div>
+        </div>`).join("") : '<div class="ledger-row"><div class="row-detail">No low-stock items in reorder list.</div></div>';
+    }
+
+    (async () => {
+      updateNetStatus();
+      await updateOfflineAlert();
+      if (navigator.onLine) {
+        try {
+          const res = await fetch("/api/dashboard", { cache: "no-store" });
+          if (res.ok) renderApp(await res.json(), false);
+        } catch (_) {}
+      }
+    })();
+  </script>
+</body>
+</html>
