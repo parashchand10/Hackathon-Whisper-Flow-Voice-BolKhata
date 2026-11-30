@@ -1,5 +1,7 @@
 # BolKhata
 
+![BolKhata](BolKhata.png)
+
 A Hinglish voice-first shop assistant and counter ledger built for neighborhood kirana and retail storekeepers. BolKhata helps shop owners manage customer credit (*Udhaar*), payments (*Jama*), bill slips (*Parchi*), daily *Cashbook* entries, and inventory *Stock* and *Reorder* lists with low friction.
 
 ## Key Features
