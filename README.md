@@ -39,16 +39,3 @@ Watch the walkthrough on YouTube: [BolKhata Demo on YouTube](https://youtu.be/Ud
 ├── requirements.txt
 └── README.md
 ```
-
-## Run with Docker Compose
-```
-docker compose up --build
-```
-
-## Run Locally with Python
-```
-pip install -r requirements.txt
-```
-```
-uvicorn app.main:app --reload
-```
